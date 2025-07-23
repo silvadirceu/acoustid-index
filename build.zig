@@ -4,15 +4,7 @@ const std = @import("std");
 // declaratively construct a build graph that will be executed by an external
 // runner.
 pub fn build(b: *std.Build) void {
-    // Standard target options allows the person running `zig build` to choose
-    // what target to build for. Here we do not override the defaults, which
-    // means any target is allowed, and the default is native. Other options
-    // for restricting supported target set are available.
     const target = b.standardTargetOptions(.{});
-
-    // Standard optimization options allow the person running `zig build` to select
-    // between Debug, ReleaseSafe, ReleaseFast, and ReleaseSmall. Here we do not
-    // set a preferred release mode, allowing the user to decide how to optimize.
     const optimize = b.standardOptimizeOption(.{});
 
     const httpz = b.dependency("httpz", .{
@@ -35,6 +27,9 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
 
+    // ======================
+    // Executável principal
+    // ======================
     const main_exe = b.addExecutable(.{
         .name = "fpindex",
         .root_source_file = b.path("src/main.zig"),
@@ -45,6 +40,7 @@ pub fn build(b: *std.Build) void {
     if (optimize == .ReleaseFast) {
         main_exe.linkLibC();
     }
+
     main_exe.root_module.addImport("httpz", httpz.module("httpz"));
     main_exe.root_module.addImport("metrics", metrics.module("metrics"));
     main_exe.root_module.addImport("zul", zul.module("zul"));
@@ -62,6 +58,9 @@ pub fn build(b: *std.Build) void {
     const run_step = b.step("run", "Run the app");
     run_step.dependOn(&run_cmd.step);
 
+    // ======================
+    // Testes
+    // ======================
     const main_tests = b.addTest(.{
         .name = "aindex-tests",
         .root_source_file = b.path("src/main.zig"),
@@ -77,7 +76,7 @@ pub fn build(b: *std.Build) void {
     const run_unit_tests = b.addRunArtifact(main_tests);
     run_unit_tests.has_side_effects = true;
 
-    const run_integration_tests = b.addSystemCommand(&[_][]const u8{ "pytest", "-vv", "tests/" });
+    const run_integration_tests = b.addSystemCommand(&[_][]const u8{ "uv", "run", "pytest", "-vv", "tests/" });
     run_integration_tests.step.dependOn(b.getInstallStep());
     run_integration_tests.has_side_effects = true;
 
@@ -90,4 +89,31 @@ pub fn build(b: *std.Build) void {
     const test_step = b.step("test", "Run all tests");
     test_step.dependOn(unit_tests_step);
     test_step.dependOn(e2e_tests_step);
+
+    // ======================
+    // Nova etapa: `app.zig`
+    // ======================
+    const app_exe = b.addExecutable(.{
+        .name = "app",
+        .root_source_file = b.path("src/app.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+
+    app_exe.root_module.addImport("httpz", httpz.module("httpz"));
+    app_exe.root_module.addImport("metrics", metrics.module("metrics"));
+    app_exe.root_module.addImport("zul", zul.module("zul"));
+    app_exe.root_module.addImport("msgpack", msgpack.module("msgpack"));
+
+    b.installArtifact(app_exe);
+
+    const run_app = b.addRunArtifact(app_exe);
+    run_app.step.dependOn(b.getInstallStep());
+
+    if (b.args) |args| {
+        run_app.addArgs(args);
+    }
+
+    const app_step = b.step("app", "Compila e executa app.zig");
+    app_step.dependOn(&run_app.step);
 }
