@@ -303,6 +303,12 @@ fn handleSearch(ctx: *Context, req: *httpz.Request, res: *httpz.Response) !void 
     defer metrics.searchDuration(std.time.milliTimestamp() - start_time);
 
     const body = try getRequestBody(SearchRequestJSON, req, res) orelse return;
+    // std.debug.print("received {any} query\n", .{body.query});
+    // std.debug.print("query: {any}\n", .{body.query});
+    // std.debug.print("body: {any}\n", .{body});
+    const T = @TypeOf(body.query);
+    std.debug.print("Tipo de body.query: {s}\n", .{@typeName(T)});
+    // try writeHashesToFile(body.query);
 
     const index = try getIndex(ctx, req, res, true) orelse return;
     defer releaseIndex(ctx, index);
@@ -322,6 +328,12 @@ fn handleSearch(ctx: *Context, req: *httpz.Request, res: *httpz.Response) !void 
         .min_score = @intCast((body.query.len + 19) / 20),
         .min_score_pct = 10,
     });
+
+    // var query_data: [8]u32 = .{
+    //     2567651878, 3067438899, 3067438899, 3067438899, 3067438899,
+    //     2829800006, 2829674054, 2829674054,
+    // };
+    // const query: []u32 = query_data[0..];
 
     try index.search(body.query, &collector, deadline);
 
@@ -350,8 +362,35 @@ const UpdateRequestJSON = struct {
     }
 };
 
+fn writeHashesToFile(hashes: []const u32) !void {
+    // const allocator = std.heap.page_allocator;
+
+    var file = try std.fs.cwd().createFile("hashes.txt", .{ .truncate = true });
+    defer file.close();
+
+    const writer = file.writer();
+
+    for (hashes, 0..) |h, i| {
+        try writer.print("hash[{}] = {}\n", .{ i, h });
+    }
+}
+
 fn handleUpdate(ctx: *Context, req: *httpz.Request, res: *httpz.Response) !void {
+    // std.debug.print("received update request {}\n", .{req});
     const body = try getRequestBody(UpdateRequestJSON, req, res) orelse return;
+    // std.debug.print("received {} changes\n", .{body.changes.len});
+    // std.debug.print("changes: {any}\n", .{body.changes});
+    // std.debug.print("body: {any}\n", .{body});
+    for (body.changes) |change| {
+        switch (change) {
+            .insert => |insert| {
+                const T = @TypeOf(insert.hashes[0]);
+                std.debug.print("Tipo de insert.hashes[0]: {s}\n", .{@typeName(T)});
+                break; // só pra imprimir uma vez
+            },
+            else => {},
+        }
+    }
 
     const index = try getIndex(ctx, req, res, true) orelse return;
     defer releaseIndex(ctx, index);
