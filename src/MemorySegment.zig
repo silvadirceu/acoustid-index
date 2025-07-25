@@ -72,6 +72,10 @@ pub fn build(self: *Self, changes: []const Change) !void {
                 num_docs += 1;
                 num_items += op.hashes.len;
             },
+            .insert_test => |op| {
+                num_docs += 1;
+                num_items += op.hashes_test.len;
+            },
             .delete => {
                 num_docs += 1;
             },
@@ -107,6 +111,23 @@ pub fn build(self: *Self, changes: []const Change) !void {
                         self.max_doc_id = op.id;
                     }
                 }
+            },
+            .insert_test => |op| {
+                std.debug.print("Tipo de insert.hashes[0]: {any}\n", .{op});
+                // const result = self.docs.getOrPutAssumeCapacity(op.id);
+                // if (!result.found_existing) {
+                //     result.value_ptr.* = true;
+                //     var items = self.items.addManyAsSliceAssumeCapacity(op.hashes_test.len);
+                //     for (op.hashes_test, 0..) |hashes_test, j| {
+                //         items[j] = .{ .hashes_test = hashes_test, .id = op.id };
+                //     }
+                //     if (self.min_doc_id == 0 or op.id < self.min_doc_id) {
+                //         self.min_doc_id = op.id;
+                //     }
+                //     if (self.max_doc_id == 0 or op.id > self.max_doc_id) {
+                //         self.max_doc_id = op.id;
+                //     }
+                // }
             },
             .delete => |op| {
                 const result = self.docs.getOrPutAssumeCapacity(op.id);

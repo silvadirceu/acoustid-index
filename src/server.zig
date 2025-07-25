@@ -10,6 +10,7 @@ const Index = @import("Index.zig");
 const common = @import("common.zig");
 const SearchResults = common.SearchResults;
 const Change = @import("change.zig").Change;
+const Insert = @import("change.zig").Insert;
 const Deadline = @import("utils/Deadline.zig");
 
 const metrics = @import("metrics.zig");
@@ -116,6 +117,16 @@ const max_search_limit = 100;
 
 const SearchRequestJSON = struct {
     query: []u32,
+    timeout: u32 = default_search_timeout,
+    limit: u32 = default_search_limit,
+
+    pub fn msgpackFormat() msgpack.StructFormat {
+        return .{ .as_map = .{ .key = .{ .field_name_prefix = 1 } } };
+    }
+};
+
+const SearchRequestBase64JSON = struct {
+    query_b64: []const u8, // base64 string de u8s
     timeout: u32 = default_search_timeout,
     limit: u32 = default_search_limit,
 
@@ -302,13 +313,33 @@ fn handleSearch(ctx: *Context, req: *httpz.Request, res: *httpz.Response) !void 
     const start_time = std.time.milliTimestamp();
     defer metrics.searchDuration(std.time.milliTimestamp() - start_time);
 
-    const body = try getRequestBody(SearchRequestJSON, req, res) orelse return;
-    // std.debug.print("received {any} query\n", .{body.query});
-    // std.debug.print("query: {any}\n", .{body.query});
-    // std.debug.print("body: {any}\n", .{body});
-    const T = @TypeOf(body.query);
-    std.debug.print("Tipo de body.query: {s}\n", .{@typeName(T)});
-    // try writeHashesToFile(body.query);
+    // const body = try getRequestBody(SearchRequestJSON, req, res) orelse return;
+    // Usa a struct com query base64
+    const raw_body = try getRequestBody(SearchRequestBase64JSON, req, res) orelse return;
+
+    // Decodifica base64
+    const dec_len = try std.base64.standard.Decoder.calcSizeForSlice(raw_body.query_b64);
+    const dec_buf = try req.arena.alloc(u8, dec_len);
+    try std.base64.standard.Decoder.decode(dec_buf, raw_body.query_b64);
+    const decoded = dec_buf;
+
+    // Verifica alinhamento
+    if (decoded.len % @sizeOf(u32) != 0) {
+        log.err("decoded query length {} is not a multiple of 4", .{decoded.len});
+        try writeErrorResponse(400, error.InvalidFormat, req, res);
+        return;
+    }
+
+    // Interpreta bytes como u32
+    const raw_u32 = std.mem.bytesAsSlice(u32, decoded);
+    const query_u32 = @as([]const u32, @alignCast(raw_u32));
+
+    // Constrói struct padrão para seguir com a busca
+    const body = SearchRequestJSON{
+        .query = @constCast(query_u32),
+        .timeout = raw_body.timeout,
+        .limit = raw_body.limit,
+    };
 
     const index = try getIndex(ctx, req, res, true) orelse return;
     defer releaseIndex(ctx, index);
@@ -328,12 +359,6 @@ fn handleSearch(ctx: *Context, req: *httpz.Request, res: *httpz.Response) !void 
         .min_score = @intCast((body.query.len + 19) / 20),
         .min_score_pct = 10,
     });
-
-    // var query_data: [8]u32 = .{
-    //     2567651878, 3067438899, 3067438899, 3067438899, 3067438899,
-    //     2829800006, 2829674054, 2829674054,
-    // };
-    // const query: []u32 = query_data[0..];
 
     try index.search(body.query, &collector, deadline);
 
@@ -375,9 +400,53 @@ fn writeHashesToFile(hashes: []const u32) !void {
     }
 }
 
+// fn handleUpdate(ctx: *Context, req: *httpz.Request, res: *httpz.Response) !void {
+//     std.debug.print("received update request {any}\n", .{ctx});
+
+//     const allocator = std.heap.page_allocator;
+//     const body = try getRequestBody(UpdateRequestJSON, req, res) orelse return;
+//     for (body.changes) |change| {
+//         switch (change) {
+//             .insert_test => |insert| {
+//                 const parsed = try std.json.parseFromSlice(std.json.Value, allocator, insert.hashes_test, .{});
+//                 defer parsed.deinit();
+//                 defer parsed.deinit();
+
+//                 const hashes_b64 = parsed.root.Object.get("hashes_b64") orelse return error.MissingField;
+//                 const encoded = hashes_b64.String;
+
+//                 const decoded = try std.base64.standard.Decoder.decodeAlloc(allocator, encoded);
+//                 defer allocator.free(decoded);
+
+//                 const u32_slice = try std.mem.bytesAsSlice(u32, decoded);
+
+//                 for (u32_slice) |val| {
+//                     std.debug.print("uint32: {d}\n", .{val});
+//                 }
+
+//                 try res.json(.{
+//                     .status = "ok",
+//                     .count = u32_slice.len,
+//                 });
+
+//                 break; // só pra imprimir uma vez
+//             },
+//             else => {},
+//         }
+//     }
+// const body = try req.getBody();
+
+// const parsed = try std.json.parseFromSlice(std.json.Value, allocator, body.changes.insert.hashes, .{});
+// }
+
 fn handleUpdate(ctx: *Context, req: *httpz.Request, res: *httpz.Response) !void {
-    // std.debug.print("received update request {}\n", .{req});
+    // std.debug.print("received update request {any}\n", .{req});
+    // const buf = req.body_buffer;
+    // const data = buf.data[0..req.body_len];
+    // std.debug.print("received update request {any}\n", .{buf});
     const body = try getRequestBody(UpdateRequestJSON, req, res) orelse return;
+    // std.debug.print("Body {any}\n", .{body});
+    var converted_changes = std.ArrayList(Change).init(req.arena);
     // std.debug.print("received {} changes\n", .{body.changes.len});
     // std.debug.print("changes: {any}\n", .{body.changes});
     // std.debug.print("body: {any}\n", .{body});
@@ -388,7 +457,64 @@ fn handleUpdate(ctx: *Context, req: *httpz.Request, res: *httpz.Response) !void 
                 std.debug.print("Tipo de insert.hashes[0]: {s}\n", .{@typeName(T)});
                 break; // só pra imprimir uma vez
             },
-            else => {},
+            .insert_test => |insert_test| {
+
+                // 1. Calcula o tamanho exato da saída Base64
+                const dec_len = try std.base64.standard.Decoder.calcSizeForSlice(insert_test.hashes_test);
+
+                // 2. Aloca um buffer daquele tamanho
+                const dec_buf = try req.arena.alloc(u8, dec_len);
+
+                // 3. Realiza a decodificação (retorno void)
+                try std.base64.standard.Decoder.decode(dec_buf, insert_test.hashes_test);
+
+                const decoded = dec_buf; // toda a fatia
+
+                // 4. Verifica alinhamento
+                if (decoded.len % @sizeOf(u32) != 0) {
+                    log.err("decoded length {} não é múltiplo de 4", .{decoded.len});
+                    try writeErrorResponse(400, error.InvalidFormat, req, res);
+                    return;
+                }
+
+                // 5. Interpreta os bytes como u32
+                const raw = std.mem.bytesAsSlice(u32, decoded);
+                const hashes = @as([]const u32, @alignCast(raw));
+
+                const converted = Change{
+                    .insert = Insert{
+                        .id = insert_test.id,
+                        .hashes = hashes,
+                    },
+                };
+                // std.debug.print("hashes: {any}\n", .{converted.insert.hashes});
+                try converted_changes.append(converted);
+            },
+            else => {
+                try converted_changes.append(change);
+            },
+
+            // .insert_test => |insert_test| {
+            //     if (insert_test.hashes_test.len % @sizeOf(u32) != 0) {
+            //         log.err("insert_test.hashes_test not aligned: {}", .{insert_test.hashes_test.len});
+            //         try writeErrorResponse(400, error.InvalidFormat, req, res);
+            //         return;
+            //     }
+
+            //     const u32_hashes = std.mem.bytesAsSlice(u32, insert_test.hashes_test);
+            //     const aligned_hashes = @as([]const u32, @alignCast(u32_hashes));
+
+            //     const converted = Change{
+            //         .insert = Insert{
+            //             .id = insert_test.id,
+            //             .hashes = aligned_hashes,
+            //         },
+            //     };
+            //     try converted_changes.append(converted);
+            // },
+            // else => {
+            //     try converted_changes.append(change);
+            // },
         }
     }
 
@@ -397,7 +523,7 @@ fn handleUpdate(ctx: *Context, req: *httpz.Request, res: *httpz.Response) !void 
 
     metrics.update(body.changes.len);
 
-    try index.update(body.changes);
+    try index.update(converted_changes.items);
 
     return writeResponse(EmptyResponse{}, req, res);
 }

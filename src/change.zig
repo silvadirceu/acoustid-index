@@ -9,6 +9,15 @@ pub const Insert = struct {
     }
 };
 
+pub const InsertTest = struct {
+    id: u32,
+    hashes_test: []const u8,
+
+    pub fn msgpackFormat() msgpack.StructFormat {
+        return .{ .as_map = .{ .key = .{ .field_name_prefix = 1 } } };
+    }
+};
+
 pub const Delete = struct {
     id: u32,
 
@@ -29,6 +38,7 @@ pub const SetAttribute = struct {
 pub const Change = union(enum) {
     insert: Insert,
     delete: Delete,
+    insert_test: InsertTest,
     set_attribute: SetAttribute,
 
     pub fn msgpackFormat() msgpack.UnionFormat {
