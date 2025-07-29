@@ -5,3 +5,5 @@ __pycache__
 hashes
 queries
 zig_index
+scripts/query_score
+bin_files
