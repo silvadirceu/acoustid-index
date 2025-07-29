@@ -334,6 +334,22 @@ fn handleSearch(ctx: *Context, req: *httpz.Request, res: *httpz.Response) !void 
     const raw_u32 = std.mem.bytesAsSlice(u32, decoded);
     const query_u32 = @as([]const u32, @alignCast(raw_u32));
 
+    // const query_len_u32: u32 = @intCast(query_u32.len);
+
+    // const file = try std.fs.cwd().createFile(
+    //     "query_dump.bin",
+    //     .{ .truncate = true },
+    // );
+    // defer file.close();
+
+    // const writer = file.writer();
+
+    // // escreve o tamanho
+    // try writer.writeInt(u32, query_len_u32, .little);
+
+    // // escreve os dados
+    // try writer.writeAll(std.mem.sliceAsBytes(@constCast(query_u32)));
+
     // Constrói struct padrão para seguir com a busca
     const body = SearchRequestJSON{
         .query = @constCast(query_u32),
@@ -344,7 +360,7 @@ fn handleSearch(ctx: *Context, req: *httpz.Request, res: *httpz.Response) !void 
     const index = try getIndex(ctx, req, res, true) orelse return;
     defer releaseIndex(ctx, index);
 
-    const limit = @max(@min(body.limit, max_search_limit), min_search_limit);
+    // const limit = @max(@min(body.limit, max_search_limit), min_search_limit);
 
     var timeout = body.timeout;
     if (timeout > max_search_timeout) {
@@ -354,11 +370,12 @@ fn handleSearch(ctx: *Context, req: *httpz.Request, res: *httpz.Response) !void 
 
     metrics.search();
 
-    var collector = SearchResults.init(req.arena, .{
-        .max_results = limit,
-        .min_score = @intCast((body.query.len + 19) / 20),
-        .min_score_pct = 10,
-    });
+    // var collector = SearchResults.init(req.arena, .{
+    //     .max_results = limit,
+    //     .min_score = @intCast((body.query.len + 19) / 20),
+    //     .min_score_pct = 10,
+    // });
+    var collector = SearchResults.init(req.arena, .{});
 
     try index.search(body.query, &collector, deadline);
 
@@ -399,45 +416,6 @@ fn writeHashesToFile(hashes: []const u32) !void {
         try writer.print("hash[{}] = {}\n", .{ i, h });
     }
 }
-
-// fn handleUpdate(ctx: *Context, req: *httpz.Request, res: *httpz.Response) !void {
-//     std.debug.print("received update request {any}\n", .{ctx});
-
-//     const allocator = std.heap.page_allocator;
-//     const body = try getRequestBody(UpdateRequestJSON, req, res) orelse return;
-//     for (body.changes) |change| {
-//         switch (change) {
-//             .insert_test => |insert| {
-//                 const parsed = try std.json.parseFromSlice(std.json.Value, allocator, insert.hashes_test, .{});
-//                 defer parsed.deinit();
-//                 defer parsed.deinit();
-
-//                 const hashes_b64 = parsed.root.Object.get("hashes_b64") orelse return error.MissingField;
-//                 const encoded = hashes_b64.String;
-
-//                 const decoded = try std.base64.standard.Decoder.decodeAlloc(allocator, encoded);
-//                 defer allocator.free(decoded);
-
-//                 const u32_slice = try std.mem.bytesAsSlice(u32, decoded);
-
-//                 for (u32_slice) |val| {
-//                     std.debug.print("uint32: {d}\n", .{val});
-//                 }
-
-//                 try res.json(.{
-//                     .status = "ok",
-//                     .count = u32_slice.len,
-//                 });
-
-//                 break; // só pra imprimir uma vez
-//             },
-//             else => {},
-//         }
-//     }
-// const body = try req.getBody();
-
-// const parsed = try std.json.parseFromSlice(std.json.Value, allocator, body.changes.insert.hashes, .{});
-// }
 
 fn handleUpdate(ctx: *Context, req: *httpz.Request, res: *httpz.Response) !void {
     // std.debug.print("received update request {any}\n", .{req});
@@ -487,7 +465,37 @@ fn handleUpdate(ctx: *Context, req: *httpz.Request, res: *httpz.Response) !void 
                         .hashes = hashes,
                     },
                 };
-                // std.debug.print("hashes: {any}\n", .{converted.insert.hashes});
+                // const file = try std.fs.cwd().createFile(
+                //     "hashes_dump.bin",
+                //     .{ .read = false, .truncate = false },
+                // );
+
+                // defer file.close();
+
+                // // Move o cursor para o fim do arquivo
+                // try file.seekFromEnd(0);
+
+                // const writer = file.writer();
+
+                // // Escreve o ID
+                // try writer.writeInt(u32, insert_test.id, .little);
+
+                // // Escreve o tamanho do array (convertido para u32)
+
+                // // Verifica se `hashes.len` cabe em `u32`
+                // if (hashes.len > std.math.maxInt(u32)) {
+                //     log.err("hashes.len {} é grande demais para u32", .{hashes.len});
+                //     try writeErrorResponse(400, error.InvalidFormat, req, res);
+                //     return;
+                // }
+                // const hashes_len_u32: u32 = @intCast(hashes.len);
+                // try writer.writeInt(u32, hashes_len_u32, .little);
+
+                // Escreve cada valor do array
+                // for (hashes) |val| {
+                //     try writer.writeInt(u32, val, .little);
+                // }
+
                 try converted_changes.append(converted);
             },
             else => {
