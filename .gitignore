@@ -7,3 +7,10 @@ queries
 zig_index
 scripts/query_score
 bin_files
+features
+queries_htdemucs
+data
+.venv
+.pytest_cache
+.python-version
+__MACOSX
