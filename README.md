@@ -1,5 +1,7 @@
 # Next generation of AcoustID fingerprint index
 
+Wiki: https://deepwiki.com/acoustid/acoustid-index
+
 ## Key changes from the first version
 
 - Written in Zig instead of C++
