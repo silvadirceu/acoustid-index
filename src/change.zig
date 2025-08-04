@@ -9,9 +9,9 @@ pub const Insert = struct {
     }
 };
 
-pub const InsertTest = struct {
+pub const InsertB64 = struct {
     id: u32,
-    hashes_test: []const u8,
+    hashes_b64: []const u8,
 
     pub fn msgpackFormat() msgpack.StructFormat {
         return .{ .as_map = .{ .key = .{ .field_name_prefix = 1 } } };
@@ -38,7 +38,7 @@ pub const SetAttribute = struct {
 pub const Change = union(enum) {
     insert: Insert,
     delete: Delete,
-    insert_test: InsertTest,
+    insert_b64: InsertB64,
     set_attribute: SetAttribute,
 
     pub fn msgpackFormat() msgpack.UnionFormat {

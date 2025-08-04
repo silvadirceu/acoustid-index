@@ -435,16 +435,16 @@ fn handleUpdate(ctx: *Context, req: *httpz.Request, res: *httpz.Response) !void 
                 std.debug.print("Tipo de insert.hashes[0]: {s}\n", .{@typeName(T)});
                 break; // só pra imprimir uma vez
             },
-            .insert_test => |insert_test| {
+            .insert_b64 => |insert_b64| {
 
                 // 1. Calcula o tamanho exato da saída Base64
-                const dec_len = try std.base64.standard.Decoder.calcSizeForSlice(insert_test.hashes_test);
+                const dec_len = try std.base64.standard.Decoder.calcSizeForSlice(insert_b64.hashes_b64);
 
                 // 2. Aloca um buffer daquele tamanho
                 const dec_buf = try req.arena.alloc(u8, dec_len);
 
                 // 3. Realiza a decodificação (retorno void)
-                try std.base64.standard.Decoder.decode(dec_buf, insert_test.hashes_test);
+                try std.base64.standard.Decoder.decode(dec_buf, insert_b64.hashes_b64);
 
                 const decoded = dec_buf; // toda a fatia
 
@@ -461,7 +461,7 @@ fn handleUpdate(ctx: *Context, req: *httpz.Request, res: *httpz.Response) !void 
 
                 const converted = Change{
                     .insert = Insert{
-                        .id = insert_test.id,
+                        .id = insert_b64.id,
                         .hashes = hashes,
                     },
                 };
@@ -478,7 +478,7 @@ fn handleUpdate(ctx: *Context, req: *httpz.Request, res: *httpz.Response) !void 
                 // const writer = file.writer();
 
                 // // Escreve o ID
-                // try writer.writeInt(u32, insert_test.id, .little);
+                // try writer.writeInt(u32, insert_b64.id, .little);
 
                 // // Escreve o tamanho do array (convertido para u32)
 
@@ -502,19 +502,19 @@ fn handleUpdate(ctx: *Context, req: *httpz.Request, res: *httpz.Response) !void 
                 try converted_changes.append(change);
             },
 
-            // .insert_test => |insert_test| {
-            //     if (insert_test.hashes_test.len % @sizeOf(u32) != 0) {
-            //         log.err("insert_test.hashes_test not aligned: {}", .{insert_test.hashes_test.len});
+            // .insert_b64 => |insert_b64| {
+            //     if (insert_b64.hashes_b64.len % @sizeOf(u32) != 0) {
+            //         log.err("insert_b64.hashes_b64 not aligned: {}", .{insert_b64.hashes_b64.len});
             //         try writeErrorResponse(400, error.InvalidFormat, req, res);
             //         return;
             //     }
 
-            //     const u32_hashes = std.mem.bytesAsSlice(u32, insert_test.hashes_test);
+            //     const u32_hashes = std.mem.bytesAsSlice(u32, insert_b64.hashes_b64);
             //     const aligned_hashes = @as([]const u32, @alignCast(u32_hashes));
 
             //     const converted = Change{
             //         .insert = Insert{
-            //             .id = insert_test.id,
+            //             .id = insert_b64.id,
             //             .hashes = aligned_hashes,
             //         },
             //     };
