@@ -10,7 +10,18 @@ Wiki: https://deepwiki.com/acoustid/acoustid-index
 - Fast and concurrent write operations using WAL and in-memory segments
 - Simplified internal file format, using msgpack for serialization wherever possible
 
-## Building
+## Docker setup
+
+Building container:
+
+   docker compose -f compose.yaml build
+
+
+Running the api:
+
+   docker compose -f compose.yaml up
+
+## Building locally
 
 Building from source code:
 
@@ -78,6 +89,16 @@ POST /:indexname/_update
 }
 ```
 
+To index the hashes from a fingerprint you need to transform your hash array to base64 format. The array need to be a list where each element is a hash of unsigned int 32 type. Then this list need to be converted in bytes and so transformed into base64 format. The API only suports one hash array by request.
+
+```json
+{
+  "changes": [
+    {"insert_b64": {"id": 1, "hashes_b64": "base64_hashes"}}
+  ]
+}
+```
+
 #### Search
 
 Searches for a fingerprint in the index.
@@ -89,6 +110,13 @@ POST /:indexname/_search
 ```json
 {"query": [100, 200, 300], "timeout": 10}
 ```
+
+To search a hash array that was sent to be indexed in base64 format, you need to sent a query in base64 format. The array need to be a list where each element is a hash of unsigned int 32 type. Then this list need to be converted in bytes and so transformed into base64 format. The API only suports one query hash array by request.
+
+```json
+{"query_b64": [100, 200, 300], "timeout": 10}
+```
+
 
 #### Check if fingerprint exists
 
