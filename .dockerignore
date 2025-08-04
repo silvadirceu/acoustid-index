@@ -1,0 +1,13 @@
+.git/
+.github/
+Dockerfile
+LICENSE
+README.md
+data/
+docker-compose.yml
+scripts
+tests
+/zig-out
+/.zig-cache
+*.o
+zig_index
