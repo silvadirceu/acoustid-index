@@ -13,13 +13,14 @@ Wiki: https://deepwiki.com/acoustid/acoustid-index
 ## Docker setup
 
 Building container:
-
-   docker compose -f compose.yaml build
-
+```
+docker compose -f compose.yaml build
+```
 
 Running the api:
-
-   docker compose -f compose.yaml up
+```
+docker compose -f compose.yaml up
+```
 
 ## Building locally
 
