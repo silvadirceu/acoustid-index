@@ -72,9 +72,9 @@ pub fn build(self: *Self, changes: []const Change) !void {
                 num_docs += 1;
                 num_items += op.hashes.len;
             },
-            .insert_test => |op| {
+            .insert_b64 => |op| {
                 num_docs += 1;
-                num_items += op.hashes_test.len;
+                num_items += op.hashes_b64.len;
             },
             .delete => {
                 num_docs += 1;
@@ -112,14 +112,14 @@ pub fn build(self: *Self, changes: []const Change) !void {
                     }
                 }
             },
-            .insert_test => |op| {
+            .insert_b64 => |op| {
                 std.debug.print("Tipo de insert.hashes[0]: {any}\n", .{op});
                 // const result = self.docs.getOrPutAssumeCapacity(op.id);
                 // if (!result.found_existing) {
                 //     result.value_ptr.* = true;
-                //     var items = self.items.addManyAsSliceAssumeCapacity(op.hashes_test.len);
-                //     for (op.hashes_test, 0..) |hashes_test, j| {
-                //         items[j] = .{ .hashes_test = hashes_test, .id = op.id };
+                //     var items = self.items.addManyAsSliceAssumeCapacity(op.hashes_b64.len);
+                //     for (op.hashes_b64, 0..) |hashes_b64, j| {
+                //         items[j] = .{ .hashes_b64 = hashes_b64, .id = op.id };
                 //     }
                 //     if (self.min_doc_id == 0 or op.id < self.min_doc_id) {
                 //         self.min_doc_id = op.id;
