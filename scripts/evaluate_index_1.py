@@ -41,13 +41,13 @@ HASHES_PER_TRACK = 15_500
 DTYPE = np.uint32
 
 # Escala do experimento
-TARGET_TRACKS = 100_000        # ajuste conforme hardware
+TARGET_TRACKS = 500_000        # ajuste conforme hardware
 BATCH_SIZE = 100
 CHECKPOINTS = None
 SEED = 42
 
 # Pastas de saída
-OUT_DIR = "./bench_results"
+OUT_DIR = "./bench_results_2"
 os.makedirs(OUT_DIR, exist_ok=True)
 
 RESULTS_CSV = os.path.join(OUT_DIR, "results_timeseries.csv")
@@ -235,6 +235,45 @@ def main():
     print("\n== Finalizado. Gerando gráficos… ==")
     make_plots()
 
+# def make_plots():
+#     if not os.path.exists(RESULTS_CSV):
+#         print("[WARN] Sem timeseries CSV; pulando gráficos.")
+#         return
+#     df = pd.read_csv(RESULTS_CSV)
+
+#     plt.figure()
+#     plt.plot(df["tracks_total"], df["mem_bytes"], label="Memória (bytes)")
+#     plt.plot(df["tracks_total"], df["disk_bytes"], label="Disco (bytes)")
+#     plt.xlabel("Tracks indexadas")
+#     plt.ylabel("Bytes")
+#     plt.title("Memória e Disco vs Nº de Tracks")
+#     plt.legend()
+#     plt.tight_layout()
+#     plt.savefig(os.path.join(OUT_DIR, "mem_disk_vs_tracks.png"), dpi=150)
+
+#     plt.figure()
+#     plt.plot(df["tracks_total"], df["insert_items_per_sec"])
+#     plt.xlabel("Tracks indexadas")
+#     plt.ylabel("itens/s")
+#     plt.title("Throughput de indexação")
+#     plt.tight_layout()
+#     plt.savefig(os.path.join(OUT_DIR, "throughput.png"), dpi=150)
+
+#     df_agg = df.groupby("tracks_total", as_index=False).last()
+#     df_agg["mem_per_track"] = df_agg["mem_bytes"] / df_agg["tracks_total"].clip(lower=1)
+#     df_agg["disk_per_track"] = df_agg["disk_bytes"] / df_agg["tracks_total"].clip(lower=1)
+
+#     plt.figure()
+#     plt.plot(df_agg["tracks_total"], df_agg["mem_per_track"], label="Mem/track")
+#     plt.plot(df_agg["tracks_total"], df_agg["disk_per_track"], label="Disco/track")
+#     plt.xlabel("Tracks indexadas")
+#     plt.ylabel("Bytes por track")
+#     plt.title("Bytes por Track (Memória & Disco)")
+#     plt.legend()
+#     plt.tight_layout()
+#     plt.savefig(os.path.join(OUT_DIR, "bytes_per_track.png"), dpi=150)
+
+
 def make_plots():
     # Carrega timeseries
     if not os.path.exists(RESULTS_CSV):
@@ -280,6 +319,7 @@ def make_plots():
     plt.legend()
     plt.tight_layout()
     plt.savefig(os.path.join(OUT_DIR, "gb_per_track.png"), dpi=150)
+
 
 if __name__ == "__main__":
     main()
